@@ -9,7 +9,7 @@ import (
 	"gorm.io/gorm"
 )
 
-type Group struct {
+type GroupMessageRelation struct {
 	gorm.Model `c_migrator:"enabled"`
 	Id         int          `json:"id" gorm:"type:int;unique;primaryKey;autoIncrement"`
 	MessageId  int          `json:"message_id" gorm:"type:int;not null;index"`
@@ -22,14 +22,17 @@ type Group struct {
 	DeletedAt  gorm.DeletedAt `gorm:"index"`
 }
 
+// TableName stores the message-to-group relation separately from group metadata.
+func (GroupMessageRelation) TableName() string { return "group_messages_relation" }
+
 var GroupNotFoundErr = errors.New("group not found")
 
-func CreateGroup(ctx context.Context, db *gorm.DB, g *Group) error {
+func CreateGroup(ctx context.Context, db *gorm.DB, g *GroupMessageRelation) error {
 	return db.WithContext(ctx).Create(g).Error
 }
 
-func UpdateGroupById(ctx context.Context, db *gorm.DB, g *Group, id int) error {
-	var group Group
+func UpdateGroupById(ctx context.Context, db *gorm.DB, g *GroupMessageRelation, id int) error {
+	var group GroupMessageRelation
 	tx := db.WithContext(ctx)
 
 	result := tx.First(&group, id)
@@ -40,15 +43,15 @@ func UpdateGroupById(ctx context.Context, db *gorm.DB, g *Group, id int) error {
 	return tx.Save(g).Error
 }
 
-func GetGroups(ctx context.Context, db *gorm.DB) ([]Group, error) {
-	var groups []Group
+func GetGroups(ctx context.Context, db *gorm.DB) ([]GroupMessageRelation, error) {
+	var groups []GroupMessageRelation
 	result := db.WithContext(ctx).Find(&groups)
 
 	return groups, result.Error
 }
 
-func GetGroupById(ctx context.Context, db *gorm.DB, id int) (Group, error) {
-	var group Group
+func GetGroupById(ctx context.Context, db *gorm.DB, id int) (GroupMessageRelation, error) {
+	var group GroupMessageRelation
 	result := db.WithContext(ctx).First(&group, id)
 	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 		return group, GroupNotFoundErr
@@ -57,8 +60,8 @@ func GetGroupById(ctx context.Context, db *gorm.DB, id int) (Group, error) {
 	return group, result.Error
 }
 
-func GetGroupByMessageId(ctx context.Context, db *gorm.DB, messageId int) (Group, error) {
-	var group Group
+func GetGroupByMessageId(ctx context.Context, db *gorm.DB, messageId int) (GroupMessageRelation, error) {
+	var group GroupMessageRelation
 	result := db.WithContext(ctx).Where("message_id = ?", messageId).First(&group)
 	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 		return group, GroupNotFoundErr
@@ -66,14 +69,14 @@ func GetGroupByMessageId(ctx context.Context, db *gorm.DB, messageId int) (Group
 	return group, result.Error
 }
 
-func GetGroupsByGroupId(ctx context.Context, db *gorm.DB, groupId uuid.UUID) ([]Group, error) {
-	var groups []Group
+func GetGroupsByGroupId(ctx context.Context, db *gorm.DB, groupId uuid.UUID) ([]GroupMessageRelation, error) {
+	var groups []GroupMessageRelation
 	result := db.WithContext(ctx).Where("group_id = ?", groupId).Find(&groups)
 	return groups, result.Error
 }
 
 func DeleteGroupById(ctx context.Context, db *gorm.DB, id int) error {
-	var group Group
+	var group GroupMessageRelation
 	tx := db.WithContext(ctx)
 
 	result := tx.First(&group, id)
@@ -81,5 +84,5 @@ func DeleteGroupById(ctx context.Context, db *gorm.DB, id int) error {
 		return GroupNotFoundErr
 	}
 
-	return tx.Delete(&Group{}, id).Error
+	return tx.Delete(&GroupMessageRelation{}, id).Error
 }
