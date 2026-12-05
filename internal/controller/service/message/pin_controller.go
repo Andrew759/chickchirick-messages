@@ -12,6 +12,7 @@ import (
 	"chickchirick-messages/internal/controller/c_controller"
 	"chickchirick-messages/internal/middleware"
 	model "chickchirick-messages/internal/model/message"
+	"chickchirick-messages/internal/shared/authhelper"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -41,25 +42,6 @@ func (pc *PinController) redisClient() *redis.Client {
 
 func (pc *PinController) db() *gorm.DB {
 	return pc.Controller.DI.DBDecorator.GDB()
-}
-
-func (pc *PinController) currentUser(c *gin.Context) (model.UserRelation, bool) {
-	raw, ok := c.Get("user_uuid")
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return model.UserRelation{}, false
-	}
-	uuidStr, _ := raw.(string)
-	if uuidStr == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return model.UserRelation{}, false
-	}
-	ur, err := model.GetUserRelationByUuid(c.Request.Context(), pc.db(), uuidStr)
-	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user relation not found"})
-		return model.UserRelation{}, false
-	}
-	return ur, true
 }
 
 type pinScope struct {
@@ -182,7 +164,7 @@ func (pc *PinController) pinsDTO(ctx context.Context, rows []model.Pin) []pinDTO
 }
 
 func (pc *PinController) ListPins(c *gin.Context) {
-	ur, ok := pc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, pc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -201,7 +183,7 @@ func (pc *PinController) ListPins(c *gin.Context) {
 }
 
 func (pc *PinController) PinMessage(c *gin.Context) {
-	ur, ok := pc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, pc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -248,7 +230,7 @@ func (pc *PinController) PinMessage(c *gin.Context) {
 }
 
 func (pc *PinController) UnpinMessage(c *gin.Context) {
-	ur, ok := pc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, pc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}

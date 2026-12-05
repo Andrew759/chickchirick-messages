@@ -4,6 +4,7 @@ import (
 	"chickchirick-messages/internal/controller/c_controller"
 	"chickchirick-messages/internal/middleware"
 	model "chickchirick-messages/internal/model/message"
+	"chickchirick-messages/internal/shared/authhelper"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,25 +34,6 @@ func (rc *ReactionController) redisClient() *redis.Client {
 		return rdb.Client
 	}
 	return nil
-}
-
-func (rc *ReactionController) currentUser(c *gin.Context) (model.UserRelation, bool) {
-	raw, ok := c.Get("user_uuid")
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return model.UserRelation{}, false
-	}
-	uuidStr, _ := raw.(string)
-	if uuidStr == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return model.UserRelation{}, false
-	}
-	ur, err := model.GetUserRelationByUuid(c.Request.Context(), rc.Controller.DI.DBDecorator.GDB(), uuidStr)
-	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user relation not found"})
-		return model.UserRelation{}, false
-	}
-	return ur, true
 }
 
 type reactionAgg struct {
@@ -96,7 +78,7 @@ func aggregateReactions(rows []model.Reaction, myUserID int) []reactionAgg {
 }
 
 func (rc *ReactionController) ListReactions(c *gin.Context) {
-	ur, ok := rc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, rc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -117,7 +99,7 @@ func (rc *ReactionController) ListReactions(c *gin.Context) {
 }
 
 func (rc *ReactionController) ListReactionsBatch(c *gin.Context) {
-	ur, ok := rc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, rc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -166,7 +148,7 @@ type toggleReactionRequest struct {
 }
 
 func (rc *ReactionController) ToggleReaction(c *gin.Context) {
-	ur, ok := rc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, rc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}

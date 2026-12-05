@@ -5,6 +5,7 @@ import (
 	"chickchirick-messages/internal/middleware"
 	model "chickchirick-messages/internal/model/message"
 	"chickchirick-messages/internal/service"
+	"chickchirick-messages/internal/shared/authhelper"
 	"errors"
 	"net/http"
 	"strconv"
@@ -44,25 +45,6 @@ func (gc *GroupController) RegisterRoutes() {
 }
 
 // TODO: реализовать через middleware?
-func (gc *GroupController) currentUserRelation(c *gin.Context) (model.UserRelation, bool) {
-	raw, ok := c.Get("user_uuid")
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return model.UserRelation{}, false
-	}
-	userUUID, _ := raw.(string)
-	if userUUID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return model.UserRelation{}, false
-	}
-	ur, err := model.GetUserRelationByUuid(c.Request.Context(), gc.Controller.DI.DBDecorator.GDB(), userUUID)
-	if err != nil || ur.UserId == 0 {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid user"})
-		return model.UserRelation{}, false
-	}
-	return ur, true
-}
-
 type createGroupRequest struct {
 	Title          string  `json:"title"`
 	AvatarFileUuid *string `json:"avatar_file_uuid"`
@@ -94,7 +76,7 @@ func toGroupChatResponse(g model.GroupMeta, memberCount int) groupChatResponse {
 }
 
 func (gc *GroupController) CreateGroupChat(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -151,7 +133,7 @@ func (gc *GroupController) CreateGroupChat(c *gin.Context) {
 }
 
 func (gc *GroupController) ListMyGroupChats(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -171,7 +153,7 @@ func (gc *GroupController) ListMyGroupChats(c *gin.Context) {
 }
 
 func (gc *GroupController) GetGroupChat(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -201,7 +183,7 @@ type updateGroupChatRequest struct {
 }
 
 func (gc *GroupController) UpdateGroupChat(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -255,7 +237,7 @@ func (gc *GroupController) UpdateGroupChat(c *gin.Context) {
 }
 
 func (gc *GroupController) DeleteGroupChat(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -282,7 +264,7 @@ func (gc *GroupController) DeleteGroupChat(c *gin.Context) {
 }
 
 func (gc *GroupController) ListMembers(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -314,7 +296,7 @@ type addMembersRequest struct {
 }
 
 func (gc *GroupController) AddMembers(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -387,7 +369,7 @@ func (gc *GroupController) AddMembers(c *gin.Context) {
 }
 
 func (gc *GroupController) RemoveMember(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -446,7 +428,7 @@ type groupTypingRequest struct {
 }
 
 func (gc *GroupController) UpdateGroupMessage(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -483,7 +465,7 @@ func (gc *GroupController) UpdateGroupMessage(c *gin.Context) {
 }
 
 func (gc *GroupController) DeleteGroupMessage(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -522,7 +504,7 @@ func (gc *GroupController) DeleteGroupMessage(c *gin.Context) {
 }
 
 func (gc *GroupController) GroupTyping(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -563,7 +545,7 @@ func (gc *GroupController) GroupTyping(c *gin.Context) {
 }
 
 func (gc *GroupController) SendGroupMessage(c *gin.Context) {
-	ur, ok := gc.currentUserRelation(c)
+	ur, ok := authhelper.CurrentUser(c, gc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}

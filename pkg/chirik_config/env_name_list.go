@@ -11,7 +11,7 @@ const (
 
 // environment
 const (
-	Enviroment = "ENVIRONMENT"
+	Environment = "ENVIRONMENT"
 )
 
 // database

@@ -10,6 +10,7 @@ import (
 
 	"chickchirick-messages/internal/gen/messenger"
 	"chickchirick-messages/internal/model/message"
+	"chickchirick-messages/internal/shared/events"
 
 	"github.com/gorilla/websocket"
 	"google.golang.org/grpc"
@@ -20,6 +21,8 @@ import (
 )
 
 var upgrader = websocket.Upgrader{
+	// TODO: restrict origins via config (FrontendAppUrl / AllowOrigins).
+	// Returning true accepts any Origin — acceptable only for local development.
 	CheckOrigin: func(r *http.Request) bool { return true },
 }
 
@@ -171,7 +174,7 @@ func HandleWS(grpcAddr string, db *gorm.DB) http.HandlerFunc {
 						active = msg.Text != "0" && msg.Text != ""
 					}
 					req := &messenger.SendMessageRequest{
-						Text:   "__CHANNEL_TYPING_CMD__" + msg.ChannelId,
+						Text:   events.PrefixChannelTypingCmd + msg.ChannelId,
 						Typing: &active,
 					}
 					if err := stream.Send(req); err != nil {
@@ -194,8 +197,8 @@ func HandleWS(grpcAddr string, db *gorm.DB) http.HandlerFunc {
 						active = msg.Text != "0" && msg.Text != ""
 					}
 					req := &messenger.SendMessageRequest{
-						Text: "__GROUP_TYPING_CMD__" + msg.GroupId,
-						// Групповой typing: Text = __GROUP_TYPING_CMD__<uuid>
+						Text: events.PrefixGroupTypingCmd + msg.GroupId,
+						// Group typing command (see events.PrefixGroupTypingCmd)
 						Typing: &active,
 					}
 					if err := stream.Send(req); err != nil {
@@ -252,27 +255,27 @@ func HandleWS(grpcAddr string, db *gorm.DB) http.HandlerFunc {
 			case *messenger.MessageEvent_Message:
 				m := e.Message
 				// realtime: добавление в группу (транспорт через text-prefix)
-				if strings.HasPrefix(m.Text, "__GROUP_ADDED__") {
+				if strings.HasPrefix(m.Text, events.PrefixGroupAdded) {
 					var g GroupAddedEvent
-					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, "__GROUP_ADDED__")), &g); err == nil && g.GroupUuid != "" {
+					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, events.PrefixGroupAdded)), &g); err == nil && g.GroupUuid != "" {
 						out.GroupAdded = &g
 						break
 					}
 				}
-				if strings.HasPrefix(m.Text, "__GROUP_MEMBERS_CHANGED__") {
+				if strings.HasPrefix(m.Text, events.PrefixGroupMembersChanged) {
 					var g GroupMembersChangedEvent
-					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, "__GROUP_MEMBERS_CHANGED__")), &g); err == nil && g.GroupUuid != "" {
+					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, events.PrefixGroupMembersChanged)), &g); err == nil && g.GroupUuid != "" {
 						out.GroupMembersChanged = &g
 						break
 					}
 				}
-				if strings.HasPrefix(m.Text, "__GROUP_TYPING__") {
+				if strings.HasPrefix(m.Text, events.PrefixGroupTyping) {
 					var gt struct {
 						GroupUuid string `json:"group_uuid"`
 						SenderID  int64  `json:"sender_id"`
 						Typing    bool   `json:"typing"`
 					}
-					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, "__GROUP_TYPING__")), &gt); err == nil && gt.GroupUuid != "" {
+					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, events.PrefixGroupTyping)), &gt); err == nil && gt.GroupUuid != "" {
 						out.Typing = &TypingEvent{
 							SenderId: gt.SenderID,
 							GroupId:  gt.GroupUuid,
@@ -281,27 +284,27 @@ func HandleWS(grpcAddr string, db *gorm.DB) http.HandlerFunc {
 						break
 					}
 				}
-				if strings.HasPrefix(m.Text, "__CHANNEL_ADDED__") {
+				if strings.HasPrefix(m.Text, events.PrefixChannelAdded) {
 					var ch ChannelAddedEvent
-					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, "__CHANNEL_ADDED__")), &ch); err == nil && ch.ChannelUuid != "" {
+					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, events.PrefixChannelAdded)), &ch); err == nil && ch.ChannelUuid != "" {
 						out.ChannelAdded = &ch
 						break
 					}
 				}
-				if strings.HasPrefix(m.Text, "__CHANNEL_MEMBERS_CHANGED__") {
+				if strings.HasPrefix(m.Text, events.PrefixChannelMembersChanged) {
 					var ch ChannelMembersChangedEvent
-					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, "__CHANNEL_MEMBERS_CHANGED__")), &ch); err == nil && ch.ChannelUuid != "" {
+					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, events.PrefixChannelMembersChanged)), &ch); err == nil && ch.ChannelUuid != "" {
 						out.ChannelMembersChanged = &ch
 						break
 					}
 				}
-				if strings.HasPrefix(m.Text, "__CHANNEL_TYPING__") {
+				if strings.HasPrefix(m.Text, events.PrefixChannelTyping) {
 					var ct struct {
 						ChannelUuid string `json:"channel_uuid"`
 						SenderID    int64  `json:"sender_id"`
 						Typing      bool   `json:"typing"`
 					}
-					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, "__CHANNEL_TYPING__")), &ct); err == nil && ct.ChannelUuid != "" {
+					if err := json.Unmarshal([]byte(strings.TrimPrefix(m.Text, events.PrefixChannelTyping)), &ct); err == nil && ct.ChannelUuid != "" {
 						out.Typing = &TypingEvent{
 							SenderId:  ct.SenderID,
 							ChannelId: ct.ChannelUuid,

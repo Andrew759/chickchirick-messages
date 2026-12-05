@@ -5,6 +5,7 @@ import (
 	"chickchirick-messages/internal/middleware"
 	model "chickchirick-messages/internal/model/message"
 	"chickchirick-messages/internal/service"
+	"chickchirick-messages/internal/shared/authhelper"
 	"errors"
 	"net/http"
 	"strconv"
@@ -49,33 +50,6 @@ func (cc *ChannelController) RegisterRoutes() {
 	e.DELETE("/channels/:uuid/messages/:id", auth, cc.DeleteChannelMessage)
 	e.PATCH("/channels/:uuid/messages/:id", auth, cc.UpdateChannelMessage)
 	e.POST("/channels/:uuid/typing", auth, cc.ChannelTyping)
-}
-
-func (cc *ChannelController) currentUser(c *gin.Context) (model.UserRelation, bool) {
-	raw, ok := c.Get("user_uuid")
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return model.UserRelation{}, false
-	}
-	userUUID, _ := raw.(string)
-	if userUUID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return model.UserRelation{}, false
-	}
-	ur, err := model.GetUserRelationByUuid(c.Request.Context(), cc.Controller.DI.DBDecorator.GDB(), userUUID)
-	if err != nil || ur.UserId == 0 {
-		parsed, perr := uuid.Parse(userUUID)
-		if perr != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid user"})
-			return model.UserRelation{}, false
-		}
-		ur = model.UserRelation{UserUuid: parsed}
-		if err := model.CreateUserRelation(c.Request.Context(), cc.Controller.DI.DBDecorator.GDB(), &ur); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to resolve user"})
-			return model.UserRelation{}, false
-		}
-	}
-	return ur, true
 }
 
 func (cc *ChannelController) redisClient() *redis.Client {
@@ -130,7 +104,7 @@ func toChannelResponse(ch model.Channel, memberCount int, myRole string) channel
 }
 
 func (cc *ChannelController) CreateChannel(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -201,7 +175,7 @@ func (cc *ChannelController) CreateChannel(c *gin.Context) {
 }
 
 func (cc *ChannelController) ListMyChannels(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -226,7 +200,7 @@ func (cc *ChannelController) ListMyChannels(c *gin.Context) {
 
 // ListOwnedChannels — каналы текущего пользователя с ролью owner (для пересылки).
 func (cc *ChannelController) ListOwnedChannels(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -244,7 +218,7 @@ func (cc *ChannelController) ListOwnedChannels(c *gin.Context) {
 }
 
 func (cc *ChannelController) ListPublicChannels(c *gin.Context) {
-	_, ok := cc.currentUser(c)
+	_, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -266,7 +240,7 @@ func (cc *ChannelController) ListPublicChannels(c *gin.Context) {
 }
 
 func (cc *ChannelController) GetChannel(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -304,7 +278,7 @@ type updateChannelRequest struct {
 }
 
 func (cc *ChannelController) UpdateChannel(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -377,7 +351,7 @@ type channelMediaResponse struct {
 }
 
 func (cc *ChannelController) channelForMedia(c *gin.Context, requireEditor bool) (model.Channel, model.UserRelation, bool) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return model.Channel{}, model.UserRelation{}, false
 	}
@@ -478,7 +452,7 @@ func (cc *ChannelController) RemoveChannelMedia(c *gin.Context) {
 }
 
 func (cc *ChannelController) DeleteChannel(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -505,7 +479,7 @@ func (cc *ChannelController) DeleteChannel(c *gin.Context) {
 }
 
 func (cc *ChannelController) ListMembers(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -538,7 +512,7 @@ type addChannelMembersRequest struct {
 }
 
 func (cc *ChannelController) AddMembers(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -618,7 +592,7 @@ type updateMemberRoleRequest struct {
 }
 
 func (cc *ChannelController) UpdateMemberRole(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -663,7 +637,7 @@ func (cc *ChannelController) UpdateMemberRole(c *gin.Context) {
 }
 
 func (cc *ChannelController) RemoveMember(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -727,7 +701,7 @@ func (cc *ChannelController) RemoveMember(c *gin.Context) {
 }
 
 func (cc *ChannelController) Subscribe(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -754,7 +728,7 @@ func (cc *ChannelController) Subscribe(c *gin.Context) {
 }
 
 func (cc *ChannelController) Unsubscribe(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -793,7 +767,7 @@ type forwardMessageRequest struct {
 // пересылка текста в группы/каналы.
 // Для channel target требуется роль owner у текущего пользователя.
 func (cc *ChannelController) ForwardMessage(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -875,7 +849,7 @@ func (cc *ChannelController) ForwardMessage(c *gin.Context) {
 }
 
 func (cc *ChannelController) SendChannelMessage(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -928,7 +902,7 @@ func (cc *ChannelController) SendChannelMessage(c *gin.Context) {
 }
 
 func (cc *ChannelController) UpdateChannelMessage(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -965,7 +939,7 @@ func (cc *ChannelController) UpdateChannelMessage(c *gin.Context) {
 }
 
 func (cc *ChannelController) DeleteChannelMessage(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -1009,7 +983,7 @@ func (cc *ChannelController) DeleteChannelMessage(c *gin.Context) {
 }
 
 func (cc *ChannelController) ListChannelMessages(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}
@@ -1066,7 +1040,7 @@ type channelTypingRequest struct {
 }
 
 func (cc *ChannelController) ChannelTyping(c *gin.Context) {
-	ur, ok := cc.currentUser(c)
+	ur, ok := authhelper.CurrentUser(c, cc.Controller.DI.DBDecorator.GDB())
 	if !ok {
 		return
 	}

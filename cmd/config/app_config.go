@@ -29,7 +29,7 @@ type RedisConfig struct {
 func (c AppConfiguration) NewAppConfiguration() AppConfiguration {
 	return AppConfiguration{
 		ServerURL:      viper.GetString(globalConfig.ServerUrl),
-		Environment:    viper.GetString(globalConfig.Enviroment),
+		Environment:    viper.GetString(globalConfig.Environment),
 		DatabaseConfig: PrepareDatabaseConfig(),
 		RedisConfig: RedisConfig{
 			Host:     viper.GetString(globalConfig.RedisHost),

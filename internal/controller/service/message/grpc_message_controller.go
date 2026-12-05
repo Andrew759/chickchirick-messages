@@ -5,6 +5,7 @@ import (
 	"chickchirick-messages/internal/gen/messenger" // Путь к сгенерированному коду
 	"chickchirick-messages/internal/model/message"
 	"chickchirick-messages/internal/service"
+	"chickchirick-messages/internal/shared/events"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -181,7 +182,7 @@ func (c *Controller) MessageStream(stream messenger.MessengerService_MessageStre
 					grpcEvent.Event = &messenger.MessageEvent_Message{
 						Message: &messenger.Message{
 							SenderId:  event.Typing.SenderID,
-							Text:      "__CHANNEL_TYPING__" + string(raw),
+							Text:      events.PrefixChannelTyping + string(raw),
 							CreatedAt: timestamppb.Now(),
 						},
 					}
@@ -199,7 +200,7 @@ func (c *Controller) MessageStream(stream messenger.MessengerService_MessageStre
 					grpcEvent.Event = &messenger.MessageEvent_Message{
 						Message: &messenger.Message{
 							SenderId:  event.Typing.SenderID,
-							Text:      "__GROUP_TYPING__" + string(raw),
+							Text:      events.PrefixGroupTyping + string(raw),
 							CreatedAt: timestamppb.Now(),
 						},
 					}
@@ -216,7 +217,7 @@ func (c *Controller) MessageStream(stream messenger.MessengerService_MessageStre
 				raw, _ := json.Marshal(event.Group)
 				grpcEvent.Event = &messenger.MessageEvent_Message{
 					Message: &messenger.Message{
-						Text:      "__GROUP_ADDED__" + string(raw),
+						Text:      events.PrefixGroupAdded + string(raw),
 						CreatedAt: timestamppb.Now(),
 					},
 				}
@@ -225,7 +226,7 @@ func (c *Controller) MessageStream(stream messenger.MessengerService_MessageStre
 				grpcEvent.Event = &messenger.MessageEvent_Message{
 					Message: &messenger.Message{
 						SenderId:  int64(event.MembersChanged.ActorUserId),
-						Text:      "__GROUP_MEMBERS_CHANGED__" + string(raw),
+						Text:      events.PrefixGroupMembersChanged + string(raw),
 						CreatedAt: timestamppb.Now(),
 					},
 				}
@@ -233,7 +234,7 @@ func (c *Controller) MessageStream(stream messenger.MessengerService_MessageStre
 				raw, _ := json.Marshal(event.Channel)
 				grpcEvent.Event = &messenger.MessageEvent_Message{
 					Message: &messenger.Message{
-						Text:      "__CHANNEL_ADDED__" + string(raw),
+						Text:      events.PrefixChannelAdded + string(raw),
 						CreatedAt: timestamppb.Now(),
 					},
 				}
@@ -242,7 +243,7 @@ func (c *Controller) MessageStream(stream messenger.MessengerService_MessageStre
 				grpcEvent.Event = &messenger.MessageEvent_Message{
 					Message: &messenger.Message{
 						SenderId:  int64(event.ChannelMembers.ActorUserId),
-						Text:      "__CHANNEL_MEMBERS_CHANGED__" + string(raw),
+						Text:      events.PrefixChannelMembersChanged + string(raw),
 						CreatedAt: timestamppb.Now(),
 					},
 				}
@@ -252,7 +253,7 @@ func (c *Controller) MessageStream(stream messenger.MessengerService_MessageStre
 				grpcEvent.Event = &messenger.MessageEvent_Message{
 					Message: &messenger.Message{
 						SenderId:  int64(event.MembersChanged.ActorUserId),
-						Text:      "__CHANNEL_MEMBERS_CHANGED__" + string(raw),
+						Text:      events.PrefixChannelMembersChanged + string(raw),
 						CreatedAt: timestamppb.Now(),
 					},
 				}
@@ -277,8 +278,8 @@ func (c *Controller) MessageStream(stream messenger.MessengerService_MessageStre
 			}
 
 			if req.Typing != nil {
-				if strings.HasPrefix(req.GetText(), "__CHANNEL_TYPING_CMD__") {
-					cidStr := strings.TrimPrefix(req.GetText(), "__CHANNEL_TYPING_CMD__")
+				if strings.HasPrefix(req.GetText(), events.PrefixChannelTypingCmd) {
+					cidStr := strings.TrimPrefix(req.GetText(), events.PrefixChannelTypingCmd)
 					cu, err := uuid.Parse(cidStr)
 					if err != nil {
 						continue
@@ -286,8 +287,8 @@ func (c *Controller) MessageStream(stream messenger.MessengerService_MessageStre
 					_ = service.PublishChannelTyping(ctx, c.db, c.redis, cu, userRelation.UserId, req.GetTyping())
 					continue
 				}
-				if strings.HasPrefix(req.GetText(), "__GROUP_TYPING_CMD__") {
-					gidStr := strings.TrimPrefix(req.GetText(), "__GROUP_TYPING_CMD__")
+				if strings.HasPrefix(req.GetText(), events.PrefixGroupTypingCmd) {
+					gidStr := strings.TrimPrefix(req.GetText(), events.PrefixGroupTypingCmd)
 					gu, err := uuid.Parse(gidStr)
 					if err != nil {
 						continue
